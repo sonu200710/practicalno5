@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Investor ChatBot — ChatGPT Style</title>
+<style>
+  :root{
+    --bg:#212121;
+    --panel:#2a2b32;
+    --panel-2:#343541;
+    --text:#ececf1;
+    --muted:#9aa0aa;
+    --accent:#10a37f;
+    --accent-2:#0d8a6b;
+    --user:#1f7a66;
+    --bot:#444654;
+    --danger:#ef4444;
+    --ok:#22c55e;
+    --border:#3b3d46;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Inter,Arial,sans-serif;
+    display:flex;
+  }
+  .sidebar{
+    width:280px; background:var(--panel); border-right:1px solid var(--border);
+    padding:14px; display:flex; flex-direction:column; gap:12px;
+  }
+  .brand{font-weight:700; padding:6px 8px}
+  .mode-btn{
+    display:flex; align-items:center; gap:10px; width:100%;
+    padding:12px 14px; background:transparent; color:var(--text);
+    border:1px solid var(--border); border-radius:10px; cursor:pointer;
+  }
+  .mode-btn:hover{background:#2f3138}
+  .mode-btn.active{background:var(--panel-2); border-color:#4b4d57}
+  .spacer{flex:1}
+  .hint{font-size:12px; color:var(--muted); border-top:1px solid var(--border); padding-top:10px}
+  .main{flex:1; display:flex; flex-direction:column; height:100%;}
+  .chat-wrap{flex:1; overflow:auto; padding:24px 0; display:flex; justify-content:center}
+  .chat{
+    width:min(900px,100%); padding:0 20px; display:flex; flex-direction:column; gap:14px;
+  }
+  .msg{
+    display:flex; gap:12px; padding:16px; border-radius:12px; border:1px solid var(--border);
+    background:var(--bot);
+  }
+  .msg.user{background:var(--user)}
+  .avatar{
+    width:28px; height:28px; border-radius:50%; flex:0 0 28px;
+    display:grid; place-items:center; font-size:14px; background:#5a5c66;
+  }
+  .msg.user .avatar{background:#167a64}
+  .bubble{white-space:pre-wrap}
+  .input-bar{
+    border-top:1px solid var(--border); background:linear-gradient(180deg,transparent,rgba(0,0,0,.3));
+    padding:14px 20px; display:flex; justify-content:center;
+  }
+  .input{
+    width:min(900px,100%); display:flex; gap:10px; align-items:center;
+    background:var(--panel-2); border:1px solid var(--border); border-radius:14px; padding:8px;
+  }
+  .input input{
+    flex:1; background:transparent; border:none; color:var(--text); font-size:15px; outline:none; padding:10px 12px;
+  }
+  .icon-btn{
+    border:none; background:#3b3d46; color:var(--text); border-radius:10px; padding:10px 12px; cursor:pointer;
+  }
+  .icon-btn:hover{background:#4b4d57}
+  .send{background:var(--accent) !important}
+  .send:hover{background:var(--accent-2)!important}
+  .panel-wrap{flex:1; overflow:auto; padding:24px 0; display:none; justify-content:center}
+  .panel{width:min(900px,100%); padding:0 20px}
+  .card{
+    background:var(--panel-2); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:14px;
+  }
+  .row{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .row-3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px}
+  label{font-size:13px; color:var(--muted)}
+  input[type="number"], select{
+    background:#2f3138; color:var(--text); border:1px solid var(--border);
+    padding:10px 12px; border-radius:10px; outline:none;
+  }
+  .primary{
+    background:var(--accent); color:#fff; border:none; padding:10px 14px;
+    border-radius:10px; cursor:pointer; font-weight:600;
+  }
+  .primary:hover{background:var(--accent-2)}
+  .result{margin-top:8px; font-weight:700}
+  .quiz-q{font-size:16px; margin:8px 0 12px}
+  .quiz-options{display:grid; gap:10px}
+  .quiz-options button{
+    text-align:left; background:#2f3138; color:var(--text); border:1px solid var(--border);
+    padding:12px; border-radius:10px; cursor:pointer;
+  }
+  .quiz-options button:hover{background:#3a3c45}
+  .ok{color:var(--ok)} .bad{color:var(--danger)}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="brand">Investor ChatBot</div>
+  <button class="mode-btn active" id="btnChat"><span>💬</span><span>Chat</span></button>
+  <button class="mode-btn" id="btnCalc"><span>🧮</span><span>Calculator</span></button>
+  <button class="mode-btn" id="btnQuiz"><span>📝</span><span>Daily Quiz</span></button>
+  <div class="spacer"></div>
+  <div class="hint">Tip: Use 🎤 for voice input. Replies are read aloud.</div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- CHAT VIEW -->
+  <section class="chat-wrap" id="chatView">
+    <div class="chat" id="chat"></div>
+  </section>
+
+  <!-- CALCULATOR VIEW -->
+  <section class="panel-wrap" id="calcView">
+    <div class="panel">
+      <div class="card">
+        <label>Select Calculator</label>
+        <select id="calcType">
+          <option value="sip">SIP Calculator</option>
+          <option value="compound">Compound Interest</option>
+          <option value="emi">Loan EMI</option>
+        </select>
+      </div>
+      <div class="card" id="sipCard">
+        <h4>SIP Calculator</h4>
+        <div class="row">
+          <div><label>Monthly Investment</label><input type="number" id="sip_monthly_investment"></div>
+          <div><label>Annual Rate (%)</label><input type="number" id="sip_annual_rate"></div>
+        </div>
+        <div><label>Years</label><input type="number" id="sip_years"></div>
+        <button class="primary" id="btnSipCalc">Calculate</button>
+        <div class="result" id="sipResult"></div>
+      </div>
+      <div class="card hidden" id="compoundCard">
+        <h4>Compound Interest</h4>
+        <div class="row-3">
+          <div><label>Principal</label><input type="number" id="cmp_principal"></div>
+          <div><label>Annual Rate (%)</label><input type="number" id="cmp_annual_rate"></div>
+          <div><label>Times Compounded</label><input type="number" id="cmp_times"></div>
+        </div>
+        <div><label>Years</label><input type="number" id="cmp_years"></div>
+        <button class="primary" id="btnCmpCalc">Calculate</button>
+        <div class="result" id="cmpResult"></div>
+      </div>
+      <div class="card hidden" id="emiCard">
+        <h4>Loan EMI</h4>
+        <div class="row-3">
+          <div><label>Loan Amount</label><input type="number" id="emi_principal"></div>
+          <div><label>Annual Rate (%)</label><input type="number" id="emi_annual_rate"></div>
+          <div><label>Months</label><input type="number" id="emi_months"></div>
+        </div>
+        <button class="primary" id="btnEmiCalc">Calculate</button>
+        <div class="result" id="emiResult"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUIZ VIEW -->
+  <section class="panel-wrap" id="quizView">
+    <div class="panel">
+      <div class="card">
+        <div class="quiz-q" id="quizQuestion">Loading...</div>
+        <div class="quiz-options" id="quizOptions"></div>
+        <div id="quizFeedback"></div>
+        <button class="primary" id="btnNextQ">Next Question</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- INPUT BAR -->
+  <div class="input-bar" id="chatInputBar">
+    <div class="input">
+      <input id="userInput" type="text" placeholder="Message Investor ChatBot…">
+      <button class="icon-btn" id="micBtn">🎤</button>
+      <button class="icon-btn send" id="sendBtn">➤</button>
+    </div>
+  </div>
+
+</main>
+
+<script>
+(() => {
+  const chatView = document.getElementById('chatView');
+  const calcView = document.getElementById('calcView');
+  const quizView = document.getElementById('quizView');
+  const chat = document.getElementById('chat');
+  const userInput = document.getElementById('userInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const micBtn = document.getElementById('micBtn');
+  const btnChat = document.getElementById('btnChat');
+  const btnCalc = document.getElementById('btnCalc');
+  const btnQuiz = document.getElementById('btnQuiz');
+  const chatInputBar = document.getElementById('chatInputBar');
+
+  function setActiveMode(btn) {
+    [btnChat, btnCalc, btnQuiz].forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  btnChat.onclick = () => { setActiveMode(btnChat); chatView.style.display='flex'; calcView.style.display='none'; quizView.style.display='none'; chatInputBar.classList.remove('hidden'); };
+  btnCalc.onclick = () => { setActiveMode(btnCalc); chatView.style.display='none'; calcView.style.display='flex'; quizView.style.display='none'; chatInputBar.classList.add('hidden'); };
+  btnQuiz.onclick = () => { setActiveMode(btnQuiz); chatView.style.display='none'; calcView.style.display='none'; quizView.style.display='flex'; chatInputBar.classList.add('hidden'); loadQuiz(); };
+
+  function addMessage(text, who) {
+    const div = document.createElement('div');
+    div.className = 'msg ' + (who==='user'?'user':'bot');
+    const avatar = document.createElement('div');
+    avatar.className = 'avatar';
+    avatar.textContent = who==='user'?'U':'AI';
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = text;
+    div.appendChild(avatar);
+    div.appendChild(bubble);
+    chat.appendChild(div);
+    chatView.scrollTop = chatView.scrollHeight;
+  }
+
+  async function sendMessage(messageText) {
+    const q = (messageText !== undefined ? messageText : userInput.value).trim();
+    if (!q) return;
+    addMessage(q, 'user');
+    userInput.value = '';
+    try {
+      const res = await fetch('/ask', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({question:q}) });
+      const data = await res.json();
+      const ans = data.answer || 'No answer found.';
+      addMessage(ans, 'bot');
+      speak(ans);
+    } catch(e) {
+      addMessage('Error: Could not connect.', 'bot');
+    }
+  }
+
+  sendBtn.onclick = () => sendMessage();
+  userInput.addEventListener('keydown', e => { if (e.key==='Enter') sendMessage(); });
+
+  // Voice Recognition Fix
+  let recognition;
+  if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SR();
+    recognition.lang = 'en-US';
+    recognition.onresult = e => {
+      const transcript = e.results[0][0].transcript;
+      sendMessage(transcript);
+    };
+  }
+  micBtn.onclick = () => {
+    if (!recognition) { addMessage('Voice input not supported.', 'bot'); return; }
+    recognition.start();
+  };
+
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    window.speechSynthesis.speak(u);
+  }
+
+  // Calculator switching
+  const calcType = document.getElementById('calcType');
+  const sipCard = document.getElementById('sipCard');
+  const compoundCard = document.getElementById('compoundCard');
+  const emiCard = document.getElementById('emiCard');
+  calcType.onchange = () => {
+    sipCard.classList.toggle('hidden', calcType.value!=='sip');
+    compoundCard.classList.toggle('hidden', calcType.value!=='compound');
+    emiCard.classList.toggle('hidden', calcType.value!=='emi');
+  };
+  function num(id){ return Number(document.getElementById(id).value||0); }
+  document.getElementById('btnSipCalc').onclick = () => callCalc({type:'sip', monthly_investment:num('sip_monthly_investment'), annual_rate:num('sip_annual_rate'), years:num('sip_years')}, 'sipResult');
+  document.getElementById('btnCmpCalc').onclick = () => callCalc({type:'compound', principal:num('cmp_principal'), annual_rate:num('cmp_annual_rate'), times_compounded:num('cmp_times'), years:num('cmp_years')}, 'cmpResult');
+  document.getElementById('btnEmiCalc').onclick = () => callCalc({type:'emi', principal:num('emi_principal'), annual_rate:num('emi_annual_rate'), months:num('emi_months')}, 'emiResult');
+  async function callCalc(payload, resultEl) {
+    const res = await fetch('/calculate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+    const data = await res.json();
+    document.getElementById(resultEl).textContent = data.result ? 'Result: '+data.result : 'Error';
+  }
+
+  // Quiz
+  async function loadQuiz() {
+    const res = await fetch('/quiz');
+    const data = await res.json();
+    document.getElementById('quizQuestion').textContent = data.question;
+    const opts = document.getElementById('quizOptions');
+    opts.innerHTML = '';
+    data.options.forEach(opt => {
+      const btn = document.createElement('button');
+      btn.textContent = opt;
+      btn.onclick = () => {
+        document.getElementById('quizFeedback').innerHTML = opt===data.answer ? '<span class="ok">Correct!</span>' : '<span class="bad">Wrong! Correct: '+data.answer+'</span>';
+      };
+      opts.appendChild(btn);
+    });
+    document.getElementById('btnNextQ').onclick = loadQuiz;
+  }
+
+  addMessage('Hi! Ask me any finance doubt or use the tools in the sidebar.', 'bot');
+})();
+</script>
+</body>
+</html>
+
